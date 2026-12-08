@@ -20,4 +20,4 @@ def calculate_passwort(seed: str, p_word_start: int, p_word_l: int) -> str:
 
 
 if __name__ == "__main__":
-    print(calculate_passwort("cdnbhrvq", 1290, 16))
+    print(calculate_passwort("cdnbhrvq", 100000000000000+1290, 16))
