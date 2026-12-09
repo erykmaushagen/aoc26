@@ -98,4 +98,4 @@ def calculate_grid_costs(grid: list[list[str]]) -> int:
 
 
 if __name__ == "__main__":
-    print(compute_traces(read_input("input.txt")))   # FIX: Ergebnis ausgeben
+    print(compute_traces(read_input("input.txt")))   
