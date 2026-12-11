@@ -1,48 +1,18 @@
 import sys
-
 import networkx as nx
 
 
-def read_grid(path: str) -> list[list[list[str]]]:
-    grids: list[list[list[str]]] = []
-    current: list[list[str]] = []
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            line = line.rstrip("\r\n")
-            if line.strip():                 # Zeile gehört zum aktuellen Grid
-                current.append(list(line))
-            elif current:                    # Leerzeile beendet ein Grid
-                grids.append(current)
-                current = []
-    if current:                              # letztes Grid, falls keine Leerzeile am Ende steht
-        grids.append(current)
-    return grids
-
-
-def calculate_size(grids: list[list[list[str]]]) -> int:
-    result = 1
-    for grid in grids:
-        graph, robots, shelters = transform_grid_to_graph(grid)
-        result *= calculate_shortest_path(graph, robots, shelters)
-    return result
+DIRECTIONS = {"U": (-1, 0), "D": (1, 0), "L": (0, -1), "R": (0, 1)}
 
 
 def calculate_shortest_path(graph: nx.Graph,
                             robots: list[tuple[int, int]],
                             shelters: list[tuple[int, int]]) -> int:
-    """Minimale Summe aller Schritte, sodass jeder Roboter in einem eigenen Shelter landet.
-
-    1. BFS von jedem Roboter -> Distanz zu jedem Shelter
-    2. Min-Cost-Flow: Quelle -> Roboter -> Shelter -> Senke (Kapazität 1)
-       = optimale Zuordnung Roboter <-> Shelter
-    """
-    # Distanzen Roboter -> Shelter
     dist: dict[tuple[int, int], dict[tuple[int, int], int]] = {}
     for r in robots:
         lengths = nx.single_source_shortest_path_length(graph, r)
         dist[r] = {s: lengths[s] for s in shelters if s in lengths}
 
-    # Flussnetzwerk aufbauen
     flow = nx.DiGraph()
     n = len(robots)
     flow.add_node("SRC", demand=-n)
@@ -58,8 +28,15 @@ def calculate_shortest_path(graph: nx.Graph,
     return nx.cost_of_flow(flow, flow_dict)
 
 
+def calculate_size(grids: list[list[list[str]]]) -> int:
+    result = 1
+    for grid in grids:
+        graph, robots, shelters = transform_grid_to_graph(grid)
+        result *= calculate_shortest_path(graph, robots, shelters)
+    return result
+
+
 def transform_grid_to_graph(grid: list[list[str]]):
-    """Begehbare Felder ('.', '@', 'S') werden Knoten, Nachbarn werden mit Kanten verbunden."""
     G = nx.Graph()
     robots: list[tuple[int, int]] = []
     shelters: list[tuple[int, int]] = []
@@ -75,7 +52,7 @@ def transform_grid_to_graph(grid: list[list[str]]):
                 robots.append((y, x))
             elif c == "S":
                 shelters.append((y, x))
-            # nur nach rechts und unten verbinden, reicht für ungerichteten Graphen
+                
             for dy, dx in ((0, 1), (1, 0)):
                 ny, nx_ = y + dy, x + dx
                 if ny < height and nx_ < len(grid[ny]) and grid[ny][nx_] != "#":
@@ -84,22 +61,9 @@ def transform_grid_to_graph(grid: list[list[str]]):
     return G, robots, shelters
 
 
-# ---------------------------------------------------------------------------
-# Teil 2: Broadcast-Modus
-# ---------------------------------------------------------------------------
-
-DIRECTIONS = {"U": (-1, 0), "D": (1, 0), "L": (0, -1), "R": (0, 1)}
-
-
 def broadcast_step(state: tuple[tuple[int, int], ...],
                    free: set[tuple[int, int]],
                    dy: int, dx: int) -> tuple[tuple[int, int], ...]:
-    """Alle Roboter bekommen dieselbe Richtung.
-
-    Die Roboter, die in Bewegungsrichtung vorne stehen, ziehen zuerst. So kann ein
-    Roboter nachrücken, wenn der vor ihm weiterfährt. Er bleibt stehen, wenn das
-    Zielfeld eine Wand ist oder dort noch ein Roboter steht.
-    """
     order = sorted(state, key=lambda p: -(p[0] * dy + p[1] * dx))
     occupied = set(state)
     for (y, x) in order:
@@ -111,11 +75,6 @@ def broadcast_step(state: tuple[tuple[int, int], ...],
 
 
 def broadcast_min_steps(grid: list[list[str]]) -> int:
-    """A*-Suche über die Positionen aller Roboter gleichzeitig.
-
-    Heuristik: der größte Abstand eines Roboters zum nächsten Shelter. Pro Befehl
-    bewegt sich jeder Roboter höchstens ein Feld, also überschätzt die Heuristik nie.
-    """
     import heapq
 
     graph, robots, shelters = transform_grid_to_graph(grid)
