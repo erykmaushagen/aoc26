@@ -1,7 +1,4 @@
 
-
-
-
 def read_input(path: str) -> list[list[str]]:
     with open(path, "r", encoding="utf-8") as f:
         matrix = []
